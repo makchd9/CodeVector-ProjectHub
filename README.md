@@ -5,7 +5,7 @@ category, and paginates **fast and consistently** — pages stay correct even
 when products are being added or updated mid-browse.
 
 - **Stack:** Python · FastAPI · Postgres (`asyncpg`)
-- **Live URL:** _add after deploying_
+- **Live URL:** https://products-api-4bh9.onrender.com
 - **API:** `GET /products?category=&limit=&cursor=` · `GET /categories` · `GET /health`
 
 ---
