@@ -1,0 +1,15 @@
+# Render blueprint. Push this repo to GitHub, then "New + > Blueprint" on
+# Render and point it here. DATABASE_URL is filled in from your Neon/Supabase
+# connection string (Render's own free Postgres expires after 30 days, so an
+# external free Postgres is the safer choice).
+services:
+  - type: web
+    name: products-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false   # set this in the Render dashboard (your Neon/Supabase URL)

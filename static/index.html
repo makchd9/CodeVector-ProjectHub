@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Products</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#262a33; --text:#e7e9ee; --muted:#9aa1ad; --accent:#6ea8fe; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+         background:var(--bg); color:var(--text); }
+  header { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line);
+           padding:16px 20px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  h1 { font-size:18px; margin:0 16px 0 0; }
+  select, button { background:var(--card); color:var(--text); border:1px solid var(--line);
+                   border-radius:8px; padding:8px 12px; font-size:14px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:default; }
+  .muted { color:var(--muted); font-size:13px; }
+  main { max-width:960px; margin:0 auto; padding:20px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); font-size:14px; }
+  th { color:var(--muted); font-weight:600; position:sticky; top:64px; background:var(--bg); }
+  td.price { font-variant-numeric:tabular-nums; }
+  .pill { background:var(--card); border:1px solid var(--line); border-radius:999px;
+          padding:2px 10px; font-size:12px; color:var(--muted); }
+  .bar { display:flex; gap:10px; align-items:center; margin-top:18px; }
+  .sentinel { height:1px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Products</h1>
+  <label class="muted">Category
+    <select id="category"><option value="">All</option></select>
+  </label>
+  <label class="muted">Page size
+    <select id="pageSize">
+      <option>20</option><option>50</option><option>100</option>
+    </select>
+  </label>
+  <button id="reload">Reset</button>
+  <span class="muted" id="status"></span>
+</header>
+
+<main>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Name</th><th>Category</th><th>Price</th><th>Created</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="bar">
+    <button id="more">Load more</button>
+    <span class="muted" id="count"></span>
+  </div>
+  <div class="sentinel" id="sentinel"></div>
+</main>
+
+<script>
+const rowsEl = document.getElementById('rows');
+const moreBtn = document.getElementById('more');
+const statusEl = document.getElementById('status');
+const countEl = document.getElementById('count');
+const categoryEl = document.getElementById('category');
+const pageSizeEl = document.getElementById('pageSize');
+
+let cursor = null;
+let loading = false;
+let done = false;
+let loaded = 0;
+
+function fmtDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+}
+
+function reset() {
+  cursor = null; done = false; loaded = 0;
+  rowsEl.innerHTML = '';
+  countEl.textContent = '';
+  loadMore();
+}
+
+async function loadMore() {
+  if (loading || done) return;
+  loading = true;
+  moreBtn.disabled = true;
+  statusEl.textContent = 'Loading…';
+  try {
+    const params = new URLSearchParams();
+    params.set('limit', pageSizeEl.value);
+    if (categoryEl.value) params.set('category', categoryEl.value);
+    if (cursor) params.set('cursor', cursor);
+    const res = await fetch('/products?' + params.toString());
+    const data = await res.json();
+    for (const p of data.items) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="muted">${p.id}</td>
+        <td>${p.name}</td>
+        <td><span class="pill">${p.category}</span></td>
+        <td class="price">$${p.price.toFixed(2)}</td>
+        <td class="muted">${fmtDate(p.created_at)}</td>`;
+      rowsEl.appendChild(tr);
+    }
+    loaded += data.items.length;
+    cursor = data.next_cursor;
+    done = !data.has_more;
+    countEl.textContent = `${loaded} loaded` + (done ? ' · end of feed' : '');
+    statusEl.textContent = '';
+  } catch (e) {
+    statusEl.textContent = 'Error loading';
+  } finally {
+    loading = false;
+    moreBtn.disabled = done;
+  }
+}
+
+// Load categories for the filter dropdown.
+fetch('/categories').then(r => r.json()).then(d => {
+  for (const c of d.categories) {
+    const o = document.createElement('option');
+    o.value = c; o.textContent = c;
+    categoryEl.appendChild(o);
+  }
+});
+
+moreBtn.addEventListener('click', loadMore);
+categoryEl.addEventListener('change', reset);
+pageSizeEl.addEventListener('change', reset);
+document.getElementById('reload').addEventListener('click', reset);
+
+// Infinite scroll: auto-load when the sentinel scrolls into view.
+const io = new IntersectionObserver((entries) => {
+  if (entries[0].isIntersecting) loadMore();
+}, { rootMargin: '400px' });
+io.observe(document.getElementById('sentinel'));
+
+reset();
+</script>
+</body>
+</html>
